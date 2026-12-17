@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Maison">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<title>Maison</title>
+<style>
+  :root {
+    --bg: #000; --card: #1c1c1e; --card2: #2c2c2e; --sep: #38383a;
+    --text: #fff; --muted: #8e8e93; --amber: #ffd60a; --orange: #ff9f0a;
+    --blue: #0a84ff; --green: #30d158; --red: #ff453a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 15px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    overscroll-behavior-y: none;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 6px; }
+  h1 { font-size: 32px; font-weight: 700; margin: 0; letter-spacing: -.5px; }
+  .status { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: var(--card); color: var(--muted); font-size: 13px; }
+  .status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .status.online .dot { background: var(--green); }
+  .status.connecting .dot { background: var(--orange); animation: pulse 1s infinite alternate; }
+  .status.offline .dot { background: var(--red); }
+  @keyframes pulse { to { opacity: .3; } }
+  main { padding: 0 14px; max-width: 720px; margin: 0 auto; }
+  .section-title { font-size: 20px; font-weight: 700; margin: 26px 6px 8px; }
+  .card { background: var(--card); border-radius: 14px; overflow: hidden; margin-top: 10px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; min-height: 58px; }
+  .row + .row { border-top: .5px solid var(--sep); }
+  .row .info { flex: 1; min-width: 0; }
+  .row .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .sub { color: var(--muted); font-size: 12px; margin-top: 2px; display: flex; align-items: center; gap: 4px; }
+  .row .sub .bulb { color: var(--amber); }
+  .pill { min-width: 52px; height: 34px; padding: 0 12px; border-radius: 10px; background: var(--card2); font-size: 13px; font-weight: 600; }
+  .pill:active { background: #48484a; }
+  .tiles { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; flex-shrink: 1; max-width: 62%; padding: 2px 0; }
+  .tiles::-webkit-scrollbar { display: none; }
+  .tile { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 11px; background: var(--card2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #d1d1d6; transition: background .15s, color .15s, transform .1s; touch-action: pan-x; }
+  .tile:active { transform: scale(.93); }
+  .tile svg { width: 20px; height: 20px; }
+  .tile .lb { font-size: 8.5px; font-weight: 600; max-width: 42px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile.on.d-light, .tile.on.d-switch, .tile.on.d-input_boolean, .tile.on.d-fan { background: #f5f5f7; color: #1c1c1e; }
+  .tile.on.d-light svg { color: #d99a00; }
+  .tile.on.d-cover { background: var(--blue); color: #fff; }
+  .tile.on.d-climate { background: #3a2a14; color: var(--orange); }
+  .tile.active.d-climate { background: var(--orange); color: #1c1c1e; }
+  .tile.unavailable { opacity: .35; }
+  .empty { color: var(--muted); text-align: center; padding: 60px 20px; }
+  .empty button { margin-top: 14px; }
+  .chev { color: var(--muted); }
+
+  /* Bottom sheet */
+  .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+  .backdrop.open { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow-y: auto; background: #1c1c1e; border-radius: 20px 20px 0 0; padding: 10px 18px calc(env(safe-area-inset-bottom) + 20px); transform: translateY(105%); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; z-index: 11; max-width: 720px; margin: 0 auto; -webkit-user-select: text; user-select: text; }
+  .sheet.open { transform: none; visibility: visible; transition: transform .25s ease, visibility 0s; }
+  .grab { width: 38px; height: 5px; border-radius: 3px; background: #48484a; margin: 0 auto 12px; }
+  .sheet h2 { margin: 0; font-size: 22px; }
+  .sheet .meta { color: var(--muted); font-size: 13px; margin: 3px 0 18px; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .close { width: 30px; height: 30px; border-radius: 50%; background: var(--card2); color: var(--muted); font-size: 16px; flex: none; }
+  .big { display: block; width: 100%; height: 54px; border-radius: 14px; background: var(--card2); font-size: 17px; font-weight: 600; margin-bottom: 12px; }
+  .big.on { background: #f5f5f7; color: #000; }
+  .btns { display: flex; gap: 8px; margin-bottom: 12px; }
+  .btns > button { flex: 1; height: 46px; border-radius: 12px; background: var(--card2); font-weight: 600; }
+  .btns > button.sel { background: var(--orange); color: #000; }
+  label.lbl { display: block; color: var(--muted); font-size: 13px; margin: 8px 2px 6px; }
+  input[type=range] { width: 100%; accent-color: var(--amber); height: 34px; }
+  .thermo { display: flex; align-items: center; justify-content: space-between; background: var(--card2); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+  .thermo .val { font-size: 44px; font-weight: 300; text-align: center; }
+  .thermo .val small { display: block; font-size: 12px; color: var(--muted); }
+  .thermo button { width: 56px; height: 56px; border-radius: 50%; background: #3a3a3c; font-size: 28px; }
+  .linkbtn { color: var(--muted); font-size: 14px; margin-top: 18px; padding: 8px 0; }
+  input[type=text], input[type=url], textarea { width: 100%; background: var(--card2); color: var(--text); border: 0; border-radius: 10px; padding: 12px; font: inherit; font-size: 16px; }
+  textarea { height: 90px; resize: vertical; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .primary { background: var(--blue) !important; color: #fff; }
+  .help { color: var(--muted); font-size: 13px; line-height: 1.45; }
+  .help ol { padding-left: 18px; margin: 6px 0; }
+  .err { color: var(--red); font-size: 14px; margin: 8px 0; }
+  #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%) translateY(20px); background: #3a3a3c; padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: .2s; pointer-events: none; z-index: 20; max-width: 90vw; }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Contrôles</h1>
+  <button id="statusBtn" class="status connecting" aria-label="Réglages"><span class="dot"></span><span id="statusText">Connexion…</span></button>
+</header>
+<main id="app"></main>
+<div id="backdrop" class="backdrop"></div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true"></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+// ---------- Utilities ----------
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const domainOf = (eid) => eid.split('.')[0];
+const fmtNum = (n, d = 1) => Number(n).toLocaleString('fr-FR', { maximumFractionDigits: d });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const DOMAINS = ['light', 'switch', 'input_boolean', 'fan', 'cover', 'climate'];
+const HVAC_LABELS = { off: 'Arrêt', heat: 'Chauffage', cool: 'Clim', auto: 'Auto', heat_cool: 'Auto', dry: 'Déshum.', fan_only: 'Ventil.' };
+
+const ICONS = {
+  light: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Zm-3 18h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-1Z"/></svg>',
+  switch: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 2a1 1 0 0 1 1 1v4h6V3a1 1 0 1 1 2 0v4h1a1 1 0 0 1 1 1v3a6 6 0 0 1-5 5.92V21a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-4.08A6 6 0 0 1 5 11V8a1 1 0 0 1 1-1h1V3a1 1 0 0 1 1-1Z"/></svg>',
+  input_boolean: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h10a6 6 0 0 1 0 12H7A6 6 0 0 1 7 6Zm10 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>',
+  fan: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm.6-8.4c3.9-.2 4.6 3.6 2.2 6.6l-1.3 1.6a3 3 0 0 0-2.1-.3L10.6 5c-.4-1.6.5-2.8 2-2.9ZM21.9 12.6c.2 3.9-3.6 4.6-6.6 2.2l-1.6-1.3a3 3 0 0 0 .3-2.1l5-.8c1.6-.4 2.8.5 2.9 2ZM11.4 21.9c-3.9.2-4.6-3.6-2.2-6.6l1.3-1.6a3 3 0 0 0 2.1.3l.8 5c.4 1.6-.5 2.8-2 2.9ZM2.1 11.4c-.2-3.9 3.6-4.6 6.6-2.2l1.6 1.3a3 3 0 0 0-.3 2.1l-5 .8c-1.6.4-2.8-.5-2.9-2Z"/></svg>',
+  cover: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h18v2h-1v14h1v2H3v-2h1V5H3V3Zm3 2v3h12V5H6Zm0 5v2h12v-2H6Zm0 4v2h12v-2H6Z"/></svg>',
+  climate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 4c-1.5 2 1.5 4 0 6s1.5 4 0 6M12 4c-1.5 2 1.5 4 0 6s1.5 4 0 6M17 4c-1.5 2 1.5 4 0 6s1.5 4 0 6M4 20h16"/></svg>',
+};
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// ---------- Settings ----------
+const settings = {
+  get url() { return localStorage.getItem('ha_url') || ''; },
+  get token() { return localStorage.getItem('ha_token') || ''; },
+  get demo() { return localStorage.getItem('ha_demo') === '1'; },
+  save(url, token, demo) {
+    localStorage.setItem('ha_url', url);
+    localStorage.setItem('ha_token', token);
+    localStorage.setItem('ha_demo', demo ? '1' : '0');
+  },
+};
+function defaultUrl() {
+  return /^https?:$/.test(location.protocol) && location.pathname.startsWith('/local/') ? location.origin : '';
+}
+
+// ---------- Home Assistant WebSocket connection ----------
+class HAConnection {
+  constructor(url, token) {
+    this.url = url.trim().replace(/\/+$/, '');
+    this.token = token.trim();
+    this.nextId = 1;
+    this.pending = new Map();
+    this.onEvent = () => {};
+    this.onClose = () => {};
+  }
+  connect() {
+    return new Promise((resolve, reject) => {
+      const wsUrl = this.url.replace(/^http/i, 'ws') + '/api/websocket';
+      let ws;
+      try { ws = new WebSocket(wsUrl); } catch (e) { reject(new Error('Adresse invalide : ' + this.url)); return; }
+      this.ws = ws;
+      let authed = false;
+      const timer = setTimeout(() => { if (!authed) { ws.close(); reject(new Error('Home Assistant ne répond pas.')); } }, 10000);
+      ws.onmessage = (ev) => {
+        const m = JSON.parse(ev.data);
+        if (m.type === 'auth_required') {
+          ws.send(JSON.stringify({ type: 'auth', access_token: this.token }));
+        } else if (m.type === 'auth_ok') {
+          authed = true; clearTimeout(timer); resolve(m);
+        } else if (m.type === 'auth_invalid') {
+          clearTimeout(timer);
+          const e = new Error('Jeton refusé par Home Assistant.'); e.fatal = true; reject(e);
+          ws.close();
+        } else if (m.type === 'result' || m.type === 'pong') {
+          const p = this.pending.get(m.id);
+          if (!p) return;
+          this.pending.delete(m.id);
+          if (m.type === 'pong' || m.success) p.resolve(m.result);
+          else p.reject(new Error(m.error?.message || 'Erreur Home Assistant'));
+        } else if (m.type === 'event') {
+          this.onEvent(m.event);
+        }
+      };
+      ws.onclose = () => {
+        clearTimeout(timer);
+        for (const p of this.pending.values()) p.reject(new Error('Connexion perdue'));
+        this.pending.clear();
+        if (!authed) reject(new Error('Impossible de joindre Home Assistant à cette adresse.'));
+        else this.onClose();
+      };
+    });
+  }
+  send(msg) {
+    return new Promise((resolve, reject) => {
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) { reject(new Error('Pas connecté')); return; }
+      const id = this.nextId++;
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ ...msg, id }));
+    });
+  }
+  close() { this.onClose = () => {}; this.ws?.close(); }
+}
+
+// ---------- Demo connection (same interface, fake house) ----------
+class DemoConnection {
+  constructor() {
+    this.onEvent = () => {};
+    this.onClose = () => {};
+    const st = (entity_id, state, attributes) => ({ entity_id, state, attributes, last_changed: new Date().toISOString() });
+    const L = (id, name, on, b = 200) => st('light.' + id, on ? 'on' : 'off', { friendly_name: name, brightness: on ? b : null, supported_color_modes: ['brightness'] });
+    const C = (id, name, mode, cur, target, action) => st('climate.' + id, mode, { friendly_name: name, hvac_modes: ['off', 'heat'], current_temperature: cur, temperature: target, min_temp: 7, max_temp: 30, target_temp_step: 0.5, hvac_action: action });
+    const T = (id, name, v) => st('sensor.' + id, String(v), { friendly_name: name, device_class: 'temperature', unit_of_measurement: '°C' });
+    this.floors = [
+      { floor_id: 'rdc', name: 'Rez-de-chaussée', level: 0 },
+      { floor_id: 'etage', name: 'Étage', level: 1 },
+    ];
+    this.areas = [
+      { area_id: 'salon', name: 'Salon', floor_id: 'rdc' },
+      { area_id: 'cuisine', name: 'Cuisine', floor_id: 'rdc' },
+      { area_id: 'entree', name: 'Entrée', floor_id: 'rdc' },
+      { area_id: 'bureau', name: 'Bureau', floor_id: 'etage' },
+      { area_id: 'chambre', name: 'Chambre', floor_id: 'etage' },
+      { area_id: 'sdb', name: 'Salle de bain', floor_id: 'etage' },
+      { area_id: 'jardin', name: 'Jardin', floor_id: null },
+    ];
+    this.devices = [{ id: 'dev_bureau_lamp', area_id: 'bureau', name: 'Lampe bureau' }];
+    const states = [
+      L('salon_plafond', 'Salon Plafond', true), L('salon_lampadaire', 'Salon Lampadaire', true, 120), L('salon_led', 'Salon LED TV', false),
+      st('cover.salon_volet', 'open', { friendly_name: 'Salon Volet', current_position: 100 }),
+      C('salon', 'Salon Chauffage sol', 'heat', 21.4, 21.5, 'heating'), T('salon_temp', 'Salon Température', 21.4),
+      L('cuisine_plafond', 'Cuisine Plafond', true), L('cuisine_ilot', 'Cuisine Îlot', false),
+      st('switch.cuisine_cafetiere', 'off', { friendly_name: 'Cuisine Cafetière' }),
+      C('cuisine', 'Cuisine Chauffage sol', 'heat', 20.1, 20, 'idle'),
+      L('entree', 'Entrée Plafonnier', false),
+      L('bureau_lampe', 'Lampe bureau', true, 255), L('bureau_plafond', 'Bureau Plafond', false),
+      C('bureau', 'Bureau Radiateur', 'heat', 19.2, 21, 'heating'), T('bureau_temp', 'Bureau Température', 19.2),
+      L('chambre_chevet', 'Chambre Chevet', false), L('chambre_plafond', 'Chambre Plafond', false),
+      st('cover.chambre_volet', 'closed', { friendly_name: 'Chambre Volet', current_position: 0 }),
+      C('chambre', 'Chambre Radiateur', 'off', 17.8, 18, 'off'),
+      L('sdb', 'Salle de bain Miroir', false), st('switch.sdb_seche_serviette', 'on', { friendly_name: 'Salle de bain Sèche-serviette' }),
+      L('jardin_terrasse', 'Jardin Terrasse', true), L('jardin_allee', 'Jardin Allée', true), st('switch.jardin_arrosage', 'off', { friendly_name: 'Jardin Arrosage' }),
+      T('exterieur', 'Jardin Température', 6.3),
+    ];
+    this.states = new Map(states.map((s) => [s.entity_id, s]));
+    this.entities = states.map((s) => {
+      if (s.entity_id === 'light.bureau_lampe') return { entity_id: s.entity_id, device_id: 'dev_bureau_lamp', area_id: null };
+      const area = this.areas.find((a) => s.attributes.friendly_name.startsWith(a.name));
+      return { entity_id: s.entity_id, area_id: area?.area_id ?? null, device_id: null };
+    });
+  }
+  async connect() { await sleep(250); }
+  async send(msg) {
+    const clone = (x) => JSON.parse(JSON.stringify(x));
+    switch (msg.type) {
+      case 'get_states': return clone([...this.states.values()]);
+      case 'config/area_registry/list': return clone(this.areas);
+      case 'config/floor_registry/list': return clone(this.floors);
+      case 'config/device_registry/list': return clone(this.devices);
+      case 'config/entity_registry/list': return clone(this.entities);
+      case 'subscribe_events': case 'ping': return null;
+      case 'call_service': this.apply(msg); return { context: {} };
+      default: throw new Error('Commande inconnue : ' + msg.type);
+    }
+  }
+  apply({ domain, service, service_data = {}, target }) {
+    for (const id of [].concat(target.entity_id)) {
+      const s = JSON.parse(JSON.stringify(this.states.get(id)));
+      const a = s.attributes;
+      if (['turn_on', 'turn_off', 'toggle'].includes(service) && domain !== 'climate') {
+        const on = service === 'toggle' ? s.state !== 'on' : service === 'turn_on';
+        s.state = on ? 'on' : 'off';
+        if (domain === 'light') a.brightness = on ? (service_data.brightness_pct ? Math.round(service_data.brightness_pct * 2.55) : a.brightness || 255) : null;
+      } else if (domain === 'cover') {
+        if (service === 'open_cover') { s.state = 'open'; a.current_position = 100; }
+        if (service === 'close_cover') { s.state = 'closed'; a.current_position = 0; }
+        if (service === 'set_cover_position') { a.current_position = service_data.position; s.state = service_data.position > 0 ? 'open' : 'closed'; }
+      } else if (domain === 'climate') {
+        if (service === 'set_temperature') a.temperature = service_data.temperature;
+        if (service === 'set_hvac_mode') s.state = service_data.hvac_mode;
+        if (service === 'turn_off') s.state = 'off';
+        if (service === 'turn_on') s.state = 'heat';
+        a.hvac_action = s.state === 'off' ? 'off' : a.temperature > a.current_temperature ? 'heating' : 'idle';
+      }
+      this.states.set(id, s);
+      setTimeout(() => this.onEvent({ event_type: 'state_changed', data: { entity_id: id, new_state: JSON.parse(JSON.stringify(s)) } }), 120);
+    }
+  }
+  close() {}
+}
+
+// ---------- Store ----------
+const store = {
+  states: new Map(), areas: new Map(), floors: new Map(), devices: new Map(), entReg: new Map(),
+  hidden: new Set(JSON.parse(localStorage.getItem('ha_hidden') || '[]')),
+  saveHidden() { localStorage.setItem('ha_hidden', JSON.stringify([...this.hidden])); },
+};
+
+function areaIdOf(eid) {
+  const r = store.entReg.get(eid);
+  if (r?.area_id) return r.area_id;
+  const d = r?.device_id ? store.devices.get(r.device_id) : null;
+  return d?.area_id || null;
+}
+function floorIdOf(area) {
+  return area?.floor_id && store.floors.has(area.floor_id) ? area.floor_id : null;
+}
+function isListed(eid) {
+  const r = store.entReg.get(eid);
+  return !(r && (r.hidden_by || r.disabled_by || r.entity_category)) && !store.hidden.has(eid);
+}
+function isOn(s) {
+  const d = domainOf(s.entity_id);
+  if (d === 'cover') return s.state === 'open' || s.state === 'opening';
+  if (d === 'climate') return s.state !== 'off' && s.state !== 'unavailable';
+  return s.state === 'on';
+}
+const isActive = (s) => domainOf(s.entity_id) === 'climate' && s.attributes.hvac_action === 'heating';
+const unavailable = (s) => s.state === 'unavailable' || s.state === 'unknown';
+
+function shortName(s) {
+  const full = s.attributes.friendly_name || s.entity_id.split('.')[1].replace(/_/g, ' ');
+  const area = store.areas.get(areaIdOf(s.entity_id));
+  if (area && full.toLowerCase().startsWith(area.name.toLowerCase())) {
+    const rest = full.slice(area.name.length).trim();
+    if (rest) return rest.charAt(0).toUpperCase() + rest.slice(1);
+  }
+  return full;
+}
+function controls() {
+  return [...store.states.values()].filter((s) => DOMAINS.includes(domainOf(s.entity_id)) && isListed(s.entity_id));
+}
+function areaTemp(areaId, list) {
+  for (const s of store.states.values()) {
+    if (domainOf(s.entity_id) === 'sensor' && s.attributes.device_class === 'temperature' && areaIdOf(s.entity_id) === areaId && !isNaN(parseFloat(s.state))) return parseFloat(s.state);
+  }
+  const c = list.find((s) => domainOf(s.entity_id) === 'climate' && s.attributes.current_temperature != null);
+  return c ? c.attributes.current_temperature : null;
+}
+
+// ---------- Rendering ----------
+let renderQueued = false;
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; render(); if (sheetEntity) renderEntitySheet(); });
+}
+
+function tileHTML(s) {
+  const d = domainOf(s.entity_id);
+  const cls = ['tile', 'd-' + d, isOn(s) ? 'on' : '', isActive(s) ? 'active' : '', unavailable(s) ? 'unavailable' : ''].join(' ');
+  let label = shortName(s);
+  if (d === 'climate' && s.attributes.temperature != null) label = fmtNum(s.attributes.temperature) + '°';
+  if (d === 'cover' && s.attributes.current_position != null) label = s.attributes.current_position + ' %';
+  return `<button class="${cls}" data-eid="${esc(s.entity_id)}" title="${esc(shortName(s))}">${ICONS[d]}<span class="lb">${esc(label)}</span></button>`;
+}
+
+function groupRow(key, name, sub, extra = '') {
+  return `<div class="row"><div class="info"><div class="name">${esc(name)}</div><div class="sub">${sub}</div></div>${extra}
+    <button class="pill" data-group="${esc(key)}" data-act="on">On</button><button class="pill" data-group="${esc(key)}" data-act="off">Off</button></div>`;
+}
+function lightsSub(list) {
+  const on = list.filter(isOn).length;
+  return `<span class="bulb">${on ? '●' : ''}</span>${on} sur ${list.length} allumée${on > 1 ? 's' : ''}`;
+}
+
+function groupMembers(key) {
+  const all = controls();
+  if (key === 'all') return all.filter((s) => domainOf(s.entity_id) === 'light');
+  if (key === 'heat') return all.filter((s) => domainOf(s.entity_id) === 'climate');
+  if (key.startsWith('floor:')) {
+    const fid = key.slice(6) || null;
+    return all.filter((s) => domainOf(s.entity_id) === 'light' && floorIdOf(store.areas.get(areaIdOf(s.entity_id))) === fid && areaIdOf(s.entity_id));
+  }
+  return [];
+}
+
+function render() {
+  const app = $('#app');
+  const all = controls();
+  if (!all.length) {
+    app.innerHTML = conn && status === 'online'
+      ? '<div class="empty">Aucun appareil pilotable trouvé (lumières, prises, volets, chauffage).</div>'
+      : '';
+    return;
+  }
+  const byArea = new Map();
+  for (const s of all) {
+    const a = areaIdOf(s.entity_id);
+    if (!byArea.has(a)) byArea.set(a, []);
+    byArea.get(a).push(s);
+  }
+  for (const list of byArea.values()) list.sort((x, y) => DOMAINS.indexOf(domainOf(x.entity_id)) - DOMAINS.indexOf(domainOf(y.entity_id)) || shortName(x).localeCompare(shortName(y), 'fr'));
+
+  const floors = [...store.floors.values()].sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name, 'fr'));
+  const areasOn = (fid) => [...store.areas.values()].filter((a) => floorIdOf(a) === fid && byArea.has(a.area_id)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+
+  // Summary card
+  let html = '<div class="card">';
+  html += groupRow('all', 'Toutes les lumières', lightsSub(groupMembers('all')));
+  for (const f of floors) {
+    const lights = groupMembers('floor:' + f.floor_id);
+    if (lights.length) html += groupRow('floor:' + f.floor_id, f.name, lightsSub(lights));
+  }
+  if (floors.length) {
+    const other = groupMembers('floor:');
+    if (other.length) html += groupRow('floor:', 'Extérieur et autres', lightsSub(other));
+  }
+  const heat = groupMembers('heat');
+  if (heat.length) {
+    const on = heat.filter(isOn).length, active = heat.filter(isActive).length;
+    html += groupRow('heat', 'Chauffage', `${on} sur ${heat.length} en marche${active ? ` · ${active} chauffe${active > 1 ? 'nt' : ''}` : ''}`);
+  }
+  html += '</div>';
+
+  const areaRow = (a, floorName) => {
+    const list = byArea.get(a.area_id);
+    const t = areaTemp(a.area_id, list);
+    const sub = [floorName, t != null ? fmtNum(t) + ' °C' : ''].filter(Boolean).join(' · ');
+    return `<div class="row"><div class="info"><div class="name">${esc(a.name)}</div><div class="sub">${esc(sub)}</div></div><div class="tiles">${list.map(tileHTML).join('')}</div></div>`;
+  };
+  for (const f of floors) {
+    const areas = areasOn(f.floor_id);
+    if (!areas.length) continue;
+    html += `<div class="section-title">${esc(f.name)}</div><div class="card">${areas.map((a) => areaRow(a, '')).join('')}</div>`;
+  }
+  const loose = areasOn(null);
+  if (loose.length) html += `<div class="section-title">${floors.length ? 'Extérieur et autres' : 'Pièces'}</div><div class="card">${loose.map((a) => areaRow(a, '')).join('')}</div>`;
+  const noArea = byArea.get(null);
+  if (noArea?.length) {
+    html += `<div class="section-title">Sans pièce</div><div class="card">${noArea.map((s) =>
+      `<div class="row"><div class="info"><div class="name">${esc(shortName(s))}</div><div class="sub">${esc(s.entity_id)}</div></div><div class="tiles">${tileHTML(s)}</div></div>`).join('')}</div>`;
+  }
+  app.innerHTML = html;
+}
+
+// ---------- Actions ----------
+function call(domain, service, entity_id, data = {}) {
+  if (!conn) return Promise.resolve();
+  return conn.send({ type: 'call_service', domain, service, service_data: data, target: { entity_id } })
+    .catch((e) => { toast('Échec : ' + e.message); });
+}
+function optimistic(eid, patch) {
+  const s = store.states.get(eid);
+  if (!s) return;
+  store.states.set(eid, { ...s, ...patch, attributes: { ...s.attributes, ...(patch.attributes || {}) } });
+  scheduleRender();
+}
+function toggleEntity(s) {
+  const d = domainOf(s.entity_id), on = isOn(s);
+  if (unavailable(s)) { toast('Appareil indisponible'); return; }
+  if (d === 'climate') { openEntitySheet(s.entity_id); return; }
+  if (d === 'cover') {
+    optimistic(s.entity_id, { state: on ? 'closing' : 'opening' });
+    call('cover', on ? 'close_cover' : 'open_cover', s.entity_id);
+    return;
+  }
+  optimistic(s.entity_id, { state: on ? 'off' : 'on' });
+  call(d, on ? 'turn_off' : 'turn_on', s.entity_id);
+}
+function heatMode(s) {
+  const modes = s.attributes.hvac_modes || [];
+  return modes.includes('heat') ? 'heat' : modes.find((m) => m !== 'off') || 'heat';
+}
+function groupAction(key, act) {
+  const members = groupMembers(key).filter((s) => !unavailable(s));
+  if (!members.length) return;
+  if (key === 'heat') {
+    for (const s of members) {
+      const mode = act === 'on' ? heatMode(s) : 'off';
+      optimistic(s.entity_id, { state: mode });
+      call('climate', 'set_hvac_mode', s.entity_id, { hvac_mode: mode });
+    }
+    return;
+  }
+  for (const s of members) optimistic(s.entity_id, { state: act });
+  call('light', act === 'on' ? 'turn_on' : 'turn_off', members.map((s) => s.entity_id));
+}
+
+// Tap = toggle, long press = details
+let press = null;
+$('#app').addEventListener('pointerdown', (e) => {
+  const tile = e.target.closest('.tile');
+  if (!tile) return;
+  const eid = tile.dataset.eid;
+  press = { eid, x: e.clientX, y: e.clientY, long: false };
+  press.timer = setTimeout(() => { if (press?.eid === eid) { press.long = true; navigator.vibrate?.(10); openEntitySheet(eid); } }, 450);
+});
+$('#app').addEventListener('pointermove', (e) => {
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) { clearTimeout(press.timer); press = null; }
+});
+const endPress = (e) => {
+  if (!press) return;
+  clearTimeout(press.timer);
+  const p = press; press = null;
+  if (e.type === 'pointerup' && !p.long) {
+    const s = store.states.get(p.eid);
+    if (s) toggleEntity(s);
+  }
+};
+$('#app').addEventListener('pointerup', endPress);
+$('#app').addEventListener('pointercancel', endPress);
+$('#app').addEventListener('contextmenu', (e) => e.preventDefault());
+$('#app').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-group]');
+  if (b) groupAction(b.dataset.group, b.dataset.act);
+});
+
+// ---------- Sheets ----------
+let sheetEntity = null, sheetLock = false, climateTarget = null, climateTimer = null;
+function openSheet(html) {
+  $('#sheet').innerHTML = '<div class="grab"></div>' + html;
+  $('#sheet').classList.add('open');
+  $('#backdrop').classList.add('open');
+}
+function closeSheet() {
+  sheetEntity = null;
+  $('#sheet').classList.remove('open');
+  $('#backdrop').classList.remove('open');
+}
+$('#backdrop').addEventListener('click', () => { if (settings.demo || (settings.url && settings.token)) closeSheet(); });
+
+function openEntitySheet(eid) {
+  sheetEntity = eid;
+  climateTarget = null;
+  renderEntitySheet();
+}
+function renderEntitySheet() {
+  if (sheetLock) return;
+  const s = store.states.get(sheetEntity);
+  if (!s) { closeSheet(); return; }
+  const d = domainOf(s.entity_id), a = s.attributes, on = isOn(s);
+  const area = store.areas.get(areaIdOf(s.entity_id));
+  let body = '';
+  if (unavailable(s)) body += '<p class="err">Appareil indisponible.</p>';
+  if (['light', 'switch', 'input_boolean', 'fan'].includes(d)) {
+    body += `<button class="big ${on ? 'on' : ''}" data-x="toggle">${on ? 'Allumé' : 'Éteint'}</button>`;
+    const dimmable = d === 'light' && (a.supported_color_modes || []).some((m) => m !== 'onoff');
+    if (dimmable) {
+      const pct = on && a.brightness ? Math.max(1, Math.round(a.brightness / 2.55)) : 0;
+      body += `<label class="lbl">Luminosité · <span id="bval">${pct} %</span></label><input type="range" min="1" max="100" value="${pct || 1}" data-x="brightness">`;
+    }
+  } else if (d === 'cover') {
+    body += `<div class="btns"><button data-x="open_cover">Ouvrir</button><button data-x="stop_cover">Stop</button><button data-x="close_cover">Fermer</button></div>`;
+    if (a.current_position != null) body += `<label class="lbl">Position · <span id="bval">${a.current_position} %</span></label><input type="range" min="0" max="100" value="${a.current_position}" data-x="position">`;
+  } else if (d === 'climate') {
+    const target = climateTarget ?? a.temperature;
+    body += `<div class="thermo"><button data-x="minus">−</button><div class="val">${target != null ? fmtNum(target) + '°' : '—'}<small>consigne · actuel ${a.current_temperature != null ? fmtNum(a.current_temperature) + ' °C' : '—'}${isActive(s) ? ' · chauffe' : ''}</small></div><button data-x="plus">+</button></div>`;
+    const modes = a.hvac_modes || [];
+    if (modes.length) body += `<div class="btns">${modes.map((m) => `<button class="${s.state === m ? 'sel' : ''}" data-x="mode" data-mode="${esc(m)}">${esc(HVAC_LABELS[m] || m)}</button>`).join('')}</div>`;
+  }
+  openSheet(`<div class="sheet-head"><div><h2>${esc(shortName(s))}</h2><div class="meta">${esc([area?.name, s.entity_id].filter(Boolean).join(' · '))}</div></div><button class="close" data-x="close">✕</button></div>
+    ${body}<button class="linkbtn" data-x="hide">Masquer cet appareil dans l'app</button>`);
+}
+
+$('#sheet').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-x]');
+  if (!b) return;
+  const x = b.dataset.x;
+  if (x === 'close') { closeSheet(); return; }
+  if (x === 'settings-save') { saveSettings(false); return; }
+  if (x === 'settings-demo') { saveSettings(true); return; }
+  if (x === 'unhide') { store.hidden.clear(); store.saveHidden(); render(); toast('Tous les appareils sont réaffichés'); openSettings(); return; }
+  const s = store.states.get(sheetEntity);
+  if (!s) return;
+  const d = domainOf(s.entity_id), a = s.attributes;
+  if (x === 'toggle') toggleEntity(s);
+  else if (['open_cover', 'close_cover', 'stop_cover'].includes(x)) call('cover', x, s.entity_id);
+  else if (x === 'mode') { optimistic(s.entity_id, { state: b.dataset.mode }); call('climate', 'set_hvac_mode', s.entity_id, { hvac_mode: b.dataset.mode }); }
+  else if (x === 'plus' || x === 'minus') {
+    const step = a.target_temp_step || 0.5;
+    const cur = climateTarget ?? a.temperature ?? a.current_temperature ?? 20;
+    climateTarget = Math.min(a.max_temp ?? 35, Math.max(a.min_temp ?? 5, Math.round((cur + (x === 'plus' ? step : -step)) / step) * step));
+    renderEntitySheet();
+    clearTimeout(climateTimer);
+    const eid = s.entity_id, t = climateTarget;
+    climateTimer = setTimeout(() => {
+      optimistic(eid, { attributes: { temperature: t } });
+      call('climate', 'set_temperature', eid, { temperature: t }).then(() => { climateTarget = null; });
+    }, 700);
+  } else if (x === 'hide') {
+    store.hidden.add(s.entity_id); store.saveHidden();
+    closeSheet(); render(); toast('Masqué. Réaffichable dans les réglages.');
+  }
+  void d;
+});
+$('#sheet').addEventListener('input', (e) => {
+  if (e.target.type !== 'range') return;
+  sheetLock = true;
+  const lbl = $('#bval');
+  if (lbl) lbl.textContent = e.target.value + ' %';
+});
+$('#sheet').addEventListener('change', (e) => {
+  if (e.target.type !== 'range') return;
+  sheetLock = false;
+  const v = Number(e.target.value), eid = sheetEntity;
+  if (e.target.dataset.x === 'brightness') { optimistic(eid, { state: 'on', attributes: { brightness: Math.round(v * 2.55) } }); call('light', 'turn_on', eid, { brightness_pct: v }); }
+  if (e.target.dataset.x === 'position') call('cover', 'set_cover_position', eid, { position: v });
+});
+
+function openSettings(firstRun = false, error = '') {
+  sheetEntity = null;
+  const url = settings.url || defaultUrl();
+  const hiddenCount = store.hidden.size;
+  openSheet(`<div class="sheet-head"><div><h2>${firstRun ? 'Connexion à Home Assistant' : 'Réglages'}</h2><div class="meta">${status === 'online' ? 'Connecté' + (settings.demo ? ' (démo)' : '') : 'Non connecté'}</div></div>${firstRun ? '' : '<button class="close" data-x="close">✕</button>'}</div>
+    ${error ? `<p class="err">${esc(error)}</p>` : ''}
+    <label class="lbl">Adresse de Home Assistant</label>
+    <input id="setUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="http://homeassistant.local:8123" value="${esc(url)}">
+    <label class="lbl">Jeton d'accès longue durée</label>
+    <textarea id="setToken" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="eyJhbGciOi…">${esc(settings.token)}</textarea>
+    <div class="help"><ol>
+      <li>Dans Home Assistant, ouvre ton <b>Profil</b> (en bas à gauche) → onglet <b>Sécurité</b>.</li>
+      <li>Tout en bas : <b>Jetons d'accès longue durée</b> → <b>Créer un jeton</b>.</li>
+      <li>Copie-le ici. Il reste uniquement sur cet appareil.</li></ol></div>
+    <div class="btns" style="margin-top:14px"><button class="primary" data-x="settings-save">Se connecter</button></div>
+    <div class="btns"><button data-x="settings-demo">Essayer en mode démo</button></div>
+    ${hiddenCount ? `<div class="btns"><button data-x="unhide">Réafficher ${hiddenCount} appareil${hiddenCount > 1 ? 's' : ''} masqué${hiddenCount > 1 ? 's' : ''}</button></div>` : ''}`);
+}
+function saveSettings(demo) {
+  const url = $('#setUrl').value.trim(), token = $('#setToken').value.trim();
+  if (!demo) {
+    if (!/^https?:\/\//i.test(url)) { toast("L'adresse doit commencer par http:// ou https://"); return; }
+    if (!token) { toast('Colle ton jeton d\'accès'); return; }
+    if (location.protocol === 'https:' && /^http:/i.test(url)) { toast('Cette page est en https : l\'adresse de Home Assistant doit aussi l\'être.'); return; }
+  }
+  settings.save(url, token, demo);
+  closeSheet();
+  start();
+}
+$('#statusBtn').addEventListener('click', () => openSettings());
+
+// ---------- Connection lifecycle ----------
+let conn = null, status = 'connecting', retry = 0, retryTimer = null;
+function setStatus(s, text) {
+  status = s;
+  const b = $('#statusBtn');
+  b.className = 'status ' + s;
+  $('#statusText').textContent = text || { online: settings.demo ? 'Démo' : 'Connecté', connecting: 'Connexion…', offline: 'Hors ligne' }[s];
+}
+function scheduleReconnect() {
+  clearTimeout(retryTimer);
+  const delay = [1, 2, 5, 10, 30][Math.min(retry++, 4)] * 1000;
+  retryTimer = setTimeout(start, delay);
+}
+async function start() {
+  clearTimeout(retryTimer);
+  if (conn) conn.close();
+  conn = null;
+  const demo = settings.demo;
+  if (!demo && (!settings.url || !settings.token)) { setStatus('offline', 'Non configuré'); openSettings(true); return; }
+  setStatus('connecting');
+  const c = demo ? new DemoConnection() : new HAConnection(settings.url, settings.token);
+  c.onEvent = (ev) => {
+    if (ev.event_type !== 'state_changed') return;
+    const { entity_id, new_state } = ev.data;
+    if (new_state) store.states.set(entity_id, new_state); else store.states.delete(entity_id);
+    scheduleRender();
+  };
+  try {
+    await c.connect();
+    conn = c;
+    const opt = (p) => p.catch(() => []);
+    const [states, areas, devices, ents, floors] = await Promise.all([
+      c.send({ type: 'get_states' }),
+      opt(c.send({ type: 'config/area_registry/list' })),
+      opt(c.send({ type: 'config/device_registry/list' })),
+      opt(c.send({ type: 'config/entity_registry/list' })),
+      opt(c.send({ type: 'config/floor_registry/list' })),
+    ]);
+    store.states = new Map(states.map((s) => [s.entity_id, s]));
+    store.areas = new Map(areas.map((a) => [a.area_id, a]));
+    store.devices = new Map(devices.map((d) => [d.id, d]));
+    store.entReg = new Map(ents.map((e) => [e.entity_id, e]));
+    store.floors = new Map(floors.map((f) => [f.floor_id, f]));
+    await c.send({ type: 'subscribe_events', event_type: 'state_changed' });
+    c.onClose = () => { if (conn === c) { conn = null; setStatus('offline'); scheduleReconnect(); } };
+    retry = 0;
+    setStatus('online');
+    render();
+  } catch (e) {
+    c.close();
+    setStatus('offline');
+    if ((e.fatal || retry === 2) && !$('#sheet').classList.contains('open')) openSettings(!settings.url, e.message);
+    if (!e.fatal) scheduleReconnect();
+  }
+}
+
+// iOS suspends home-screen apps: check the link when coming back.
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible') return;
+  if (!conn) { start(); return; }
+  try {
+    await Promise.race([conn.send({ type: 'ping' }), sleep(3000).then(() => { throw new Error('timeout'); })]);
+  } catch { start(); }
+});
+
+start();
+</script>
+</body>
+</html>
